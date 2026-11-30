@@ -1,0 +1,223 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../data/providers.dart';
+import '../data/sync.dart';
+import '../widgets/note_tile.dart';
+
+class NotesPage extends ConsumerStatefulWidget {
+  const NotesPage({super.key});
+
+  @override
+  ConsumerState<NotesPage> createState() => _NotesPageState();
+}
+
+class _NotesPageState extends ConsumerState<NotesPage> {
+  bool _isSyncing = false;
+
+  Future<void> _handleSync() async {
+    if (_isSyncing) return;
+    setState(() => _isSyncing = true);
+    try {
+      final offline = ref.read(forceOfflineProvider);
+      final synced = await syncNotes(
+        ref.read(noteRepositoryProvider),
+        forceOffline: offline,
+      );
+      ref.invalidate(notesProvider);
+      ref.invalidate(dirtyCountProvider);
+      if (!mounted) return;
+      final message = synced == 0
+          ? 'Semua catatan sudah tersinkron.'
+          : '$synced catatan berhasil disinkronkan.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal sync: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSyncing = false);
+    }
+  }
+
+  Future<void> _showAddNoteDialog() async {
+    final titleController = TextEditingController();
+    final bodyController = TextEditingController();
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Catatan Baru'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: titleController,
+              decoration: const InputDecoration(
+                labelText: 'Judul',
+                border: OutlineInputBorder(),
+              ),
+              autofocus: true,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: bodyController,
+              decoration: const InputDecoration(
+                labelText: 'Isi catatan',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 3,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (titleController.text.trim().isEmpty) return;
+              Navigator.of(ctx).pop(true);
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+
+    if (saved == true) {
+      await ref.read(notesProvider.notifier).addNote(
+            title: titleController.text.trim(),
+            body: bodyController.text.trim(),
+          );
+    }
+    titleController.dispose();
+    bodyController.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notesAsync = ref.watch(notesProvider);
+    final dirtyCountAsync = ref.watch(dirtyCountProvider);
+    final dirtyCount = dirtyCountAsync.value ?? 0;
+    final isOffline = ref.watch(forceOfflineProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Offline Notes'),
+        actions: [
+          IconButton(
+            tooltip: isOffline ? 'Simulasi Offline: ON' : 'Simulasi Offline: OFF',
+            icon: Icon(
+              isOffline ? Icons.cloud_off : Icons.cloud_done_outlined,
+              color: isOffline ? Theme.of(context).colorScheme.error : null,
+            ),
+            onPressed: () => ref.read(forceOfflineProvider.notifier).toggle(),
+          ),
+          IconButton(
+            tooltip: 'Sinkronkan catatan ($dirtyCount antrean)',
+            onPressed: _isSyncing ? null : _handleSync,
+            icon: Badge(
+              isLabelVisible: dirtyCount > 0,
+              label: Text('$dirtyCount'),
+              child: _isSyncing
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.sync),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Posts Cache-First',
+            icon: const Icon(Icons.article_outlined),
+            onPressed: () => context.push('/posts'),
+          ),
+          IconButton(
+            tooltip: 'Pengaturan',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push('/settings'),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (isOffline)
+            Container(
+              width: double.infinity,
+              color: Theme.of(context).colorScheme.errorContainer,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                'Mode Offline Aktif — catatan disimpan lokal (antrean sync: $dirtyCount).',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onErrorContainer,
+                ),
+              ),
+            ),
+          Expanded(
+            child: notesAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (err, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Gagal memuat catatan: $err',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: () => ref.invalidate(notesProvider),
+                        child: const Text('Coba lagi'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              data: (notes) {
+                if (notes.isEmpty) {
+                  return const Center(
+                    child: Text('Belum ada catatan. Ketuk + untuk menambah.'),
+                  );
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemCount: notes.length,
+                  itemBuilder: (context, index) {
+                    final note = notes[index];
+                    return NoteTile(
+                      note: note,
+                      onTap: () {
+                        if (note.id != null) {
+                          context.push('/note/${note.id}');
+                        }
+                      },
+                      onDelete: () {
+                        if (note.id != null) {
+                          ref.read(notesProvider.notifier).deleteNote(note.id!);
+                        }
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _showAddNoteDialog,
+        tooltip: 'Tambah catatan',
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+}
