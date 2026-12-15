@@ -30,10 +30,11 @@ Pipeline otomatisasi GitHub Actions ditempatkan di root repository (`.github/wor
   - Build release pada pipeline saat ini belum memakai **keystore produksi**; signing key (`upload-keystore.jks`), `KEYSTORE_PASSWORD`, dan `KEY_ALIAS` wajib disimpan di **GitHub Actions Secrets** dan hanya diinjeksikan pada workflow rilis terproteksi (bukan pada PR dari fork).
   - Nilai `--dart-define` ikut terkompilasi ke binary sehingga tidak boleh dipakai untuk secret sensitif.
 
-## Bukti Pemeriksaan Lokal vs Remote GitHub Actions
+## Bukti Pemeriksaan Lokal & Remote GitHub Actions
 
-- **Pemeriksaan lokal** (`dart format --output=none --set-exit-if-changed .`, `flutter analyze --fatal-infos`, `flutter test --coverage`) sudah dijalankan dan **lulus hijau** pada codebase project.
-- **Eksekusi GitHub Actions & unduh artefak APK/AAB:** Menunggu perubahan di-commit dan di-push ke repository GitHub (`origin/main`), lalu dicatat commit SHA serta tautan run Actions pada [docs/ci-cd-report.md](docs/ci-cd-report.md).
+- **Pemeriksaan lokal** (`dart format`, `flutter analyze --fatal-infos`, `flutter test --coverage`) lulus hijau pada codebase project.
+- **Eksekusi GitHub Actions:** **Lulus hijau (`completed / success`)** pada [Run #49589464332](https://github.com/Minzizz/244107020079-mobile-course/actions/runs/49589464332) (commit `121e017089ad7de1974821ad0caa3617fbd6aaca`, setelah perbaikan pin `flutter-version: '3.47.2'` untuk menghindari `deprecated_member_use` info pada Flutter `3.50.3`).
+- **Artefak `android-builds`:** Berhasil diunggah (`ID 16904152486`, `80.663.848` byte, berisi `app-release.apk` dan `app-release.aab`). Detail lengkap di [docs/ci-cd-report.md](docs/ci-cd-report.md).
 
 ## Refleksi
 

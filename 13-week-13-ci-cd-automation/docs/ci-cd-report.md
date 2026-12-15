@@ -7,13 +7,13 @@
 - **Concurrency:** `cancel-in-progress: true` per workflow + ref untuk menghemat kuota runner saat ada push beruntun.
 - **Artifact:** `android-builds` menyimpan `app-release.apk` dan `app-release.aab` selama 7 hari (`if-no-files-found: error`).
 
-## 2. Catatan Run Workflow & Artefak (Menunggu Push ke GitHub)
+## 2. Catatan Run Workflow & Artefak (Terverifikasi di GitHub Actions)
 
 | Field | Status |
 |---|---|
-| Commit SHA pemicu | *Menunggu commit & push setelah seluruh input user lengkap* |
-| Status tab Actions | *Menunggu eksekusi di GitHub Actions* |
-| Artefak `android-builds` | *Dapat diunduh dari halaman run Actions setelah workflow selesai hijau* |
+| Commit SHA pemicu | `121e017089ad7de1974821ad0caa3617fbd6aaca` (`main`) |
+| Status tab Actions | **Completed / Success** — [Run #49589464332](https://github.com/Minzizz/244107020079-mobile-course/actions/runs/49589464332) |
+| Artefak `android-builds` | **Uploaded** (Artifact ID `16904152486`, ukuran `80.663.848` byte, berisi `app-release.apk` & `app-release.aab`) |
 
 ## 3. Kebijakan Rahasia & Konfigurasi
 
